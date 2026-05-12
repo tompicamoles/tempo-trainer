@@ -82,4 +82,9 @@ describe("TempoController.updateTempo", () => {
     const r = updateTempo(100, 0, { percentage: 90 } as any, baseSettings());
     expect(r.nextBpm).toBe(105);
   });
+
+  it("treats percentage just below threshold as missed", () => {
+    const r = updateTempo(100, 0, { percentage: 89 } as any, baseSettings());
+    expect(r.nextBpm).toBe(95);
+  });
 });
