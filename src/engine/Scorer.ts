@@ -19,30 +19,24 @@ export function score(
   const window = WINDOW[mode];
   const secondsPerBeat = 60 / bpm;
   const timingErrors: number[] = [];
-
+  const used = new Set<number>();
   let correctCount = 0;
-  let playedIdx = 0;
 
   for (const refNote of reference.notes) {
-    while (playedIdx < played.length) {
-      const candidate = played[playedIdx]!;
+    for (let i = 0; i < played.length; i++) {
+      if (used.has(i)) continue;
+      const candidate = played[i]!;
       const candidateBeat = candidate.onsetTime / secondsPerBeat;
       const error = candidateBeat - refNote.beatPosition;
 
-      if (error < -window) {
-        playedIdx += 1;
-        continue;
-      }
-      if (error > window) {
-        break;
-      }
+      if (error < -window) continue;
+      if (error > window) break;
       if (candidate.midiNote === refNote.midiNote) {
+        used.add(i);
         correctCount += 1;
         timingErrors.push(error);
-        playedIdx += 1;
         break;
       }
-      playedIdx += 1;
     }
   }
 

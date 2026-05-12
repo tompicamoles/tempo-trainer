@@ -108,4 +108,32 @@ describe("Scorer.score", () => {
     expect(r.correctCount).toBe(0);
     expect(r.percentage).toBe(0);
   });
+
+  it("matches a played note with a later reference when an earlier reference shares its window but not its pitch", () => {
+    const refClose: ReferenceMelody = {
+      loopLengthBeats: 8,
+      notes: [
+        { midiNote: 64, beatPosition: 0, duration: 0.4 },
+        { midiNote: 65, beatPosition: 0.4, duration: 0.4 },
+      ],
+    };
+    const played: PlayedNote[] = [onBeat(65, 0.3)];
+    const r = score(played, refClose, "loose", bpm);
+    expect(r.correctCount).toBe(1);
+    expect(r.totalCount).toBe(2);
+  });
+
+  it("scores a flubbed-then-corrected attempt within the same window", () => {
+    const refSimple: ReferenceMelody = {
+      loopLengthBeats: 8,
+      notes: [
+        { midiNote: 64, beatPosition: 0, duration: 1 },
+        { midiNote: 66, beatPosition: 1, duration: 1 },
+      ],
+    };
+    const played: PlayedNote[] = [onBeat(99, 0.05), onBeat(64, 0.1), onBeat(66, 1)];
+    const r = score(played, refSimple, "loose", bpm);
+    expect(r.correctCount).toBe(2);
+    expect(r.percentage).toBe(100);
+  });
 });
