@@ -95,6 +95,7 @@ describe("AudioEngine practice loop (headless)", () => {
     engine.simulateLoopBoundary();
     expect(engine.goalCounter).toBe(2);
     expect(engine.done).toBe(true);
+    expect(engine.phase).toBe("done");
   });
 
   it("steps down on a missed pass", () => {
