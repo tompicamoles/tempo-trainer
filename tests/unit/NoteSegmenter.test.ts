@@ -117,4 +117,16 @@ describe("NoteSegmenter", () => {
     expect(notes).toHaveLength(1);
     expect(notes[0]!.midiNote).toBe(67);
   });
+
+  it("uses the first shift frame as the new note's onset when splitting", () => {
+    [
+      ...stream(0, 200, 64),
+      ...stream(0.2, 200, 66),
+      ...silence(0.4, 200),
+    ].forEach((f) => seg.push(f));
+    const notes = seg.flush();
+    expect(notes).toHaveLength(2);
+    // Second note's onset should be ~0.2, not ~0.2 + 5*0.01 = ~0.25.
+    expect(notes[1]!.onsetTime).toBeCloseTo(0.2, 2);
+  });
 });

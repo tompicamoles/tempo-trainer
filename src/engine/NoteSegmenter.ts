@@ -19,6 +19,8 @@ type InProgress = {
   shiftRun: number;
   // The pitch being accumulated in shiftRun (reset when shiftRun resets).
   shiftMidi: number | null;
+  // Timestamp of the first frame in the current shift run.
+  shiftStartTime: number | null;
 };
 
 const median = (xs: number[]): number => {
@@ -45,6 +47,7 @@ export class NoteSegmenter {
           silentRun: 0,
           shiftRun: 0,
           shiftMidi: null,
+          shiftStartTime: null,
         };
         return;
       }
@@ -66,19 +69,21 @@ export class NoteSegmenter {
           // New shifted pitch (or first shifted frame after stable note).
           this.current.shiftRun = 1;
           this.current.shiftMidi = midi;
+          this.current.shiftStartTime = frame.timestamp;
         }
 
         if (this.current.shiftRun >= PITCH_SHIFT_CONFIRM_FRAMES) {
           // Sustained pitch change confirmed — finalize current note and start new.
-          const splitTime = frame.timestamp;
+          const splitOnset = this.current.shiftStartTime ?? frame.timestamp;
           this.finalizeCurrent(this.current.lastQualifyingTime);
           this.current = {
             midiNotes: [midi],
-            onsetTime: splitTime,
+            onsetTime: splitOnset,
             lastQualifyingTime: frame.timestamp,
             silentRun: 0,
             shiftRun: 0,
             shiftMidi: null,
+            shiftStartTime: null,
           };
         }
         // Whether confirming or still accumulating shift frames, don't add this
@@ -91,6 +96,7 @@ export class NoteSegmenter {
       this.current.lastQualifyingTime = frame.timestamp;
       this.current.shiftRun = 0;
       this.current.shiftMidi = null;
+      this.current.shiftStartTime = null;
     } else {
       if (this.current === null) return;
       this.current.silentRun += 1;
