@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { MicPermissionGate } from "./ui/MicPermissionGate";
 import { SetupScreen } from "./ui/SetupScreen";
 import { CaptureScreen } from "./ui/CaptureScreen";
@@ -14,6 +14,19 @@ export function App() {
   const [backtrackId, setBacktrackId] = useState<string | null>(null);
   const [settings, setSettings] = useState<PracticeSettings | null>(null);
   const [reference, setReference] = useState<ReferenceMelody | null>(null);
+  const [sessionCreatedAt, setSessionCreatedAt] = useState<number>(0);
+
+  const preset = useMemo<Preset | null>(() => {
+    if (backtrackId === null || settings === null || reference === null) return null;
+    return {
+      id: "session",
+      name: "Session",
+      backtrackId,
+      settings,
+      referenceMelody: reference,
+      createdAt: sessionCreatedAt,
+    };
+  }, [backtrackId, settings, reference, sessionCreatedAt]);
 
   if (screen === "mic") {
     return <MicPermissionGate onGranted={() => setScreen("setup")} />;
@@ -39,21 +52,14 @@ export function App() {
         settings={settings}
         onCaptured={(ref) => {
           setReference(ref);
+          setSessionCreatedAt(Date.now());
           setScreen("practice");
         }}
       />
     );
   }
 
-  if (screen === "practice" && backtrackId !== null && settings !== null && reference !== null) {
-    const preset: Preset = {
-      id: "session",
-      name: "Session",
-      backtrackId,
-      settings,
-      referenceMelody: reference,
-      createdAt: Date.now(),
-    };
+  if (screen === "practice" && preset !== null) {
     return (
       <PracticeScreen
         engine={engine}
