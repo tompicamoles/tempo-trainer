@@ -35,6 +35,7 @@ export class AudioEngine {
   private segmenter = new NoteSegmenter();
   private preset: Preset | null = null;
   private capturedReference: ReferenceMelody | null = null;
+  private loopStartTime: number = 0;
 
   private _phase: Phase = "idle";
   private _bpm = 0;
@@ -92,6 +93,7 @@ export class AudioEngine {
     if (!this.headless && this.backtrack !== null) {
       await this.backtrack.load(backtrackId);
       await this.backtrack.start(minTempo);
+      this.loopStartTime = this.ctx?.currentTime ?? 0;
     }
     this.segmenter = new NoteSegmenter();
     this._phase = "capturing";
@@ -106,7 +108,7 @@ export class AudioEngine {
     const secondsPerBeat = 60 / this._bpm;
     const refNotes: ReferenceMelody["notes"] = notes.map((n: PlayedNote) => ({
       midiNote: n.midiNote,
-      beatPosition: n.onsetTime / secondsPerBeat,
+      beatPosition: (n.onsetTime - this.loopStartTime) / secondsPerBeat,
       duration: (n.offsetTime - n.onsetTime) / secondsPerBeat,
     }));
     this.capturedReference = { notes: refNotes, loopLengthBeats };
@@ -129,6 +131,7 @@ export class AudioEngine {
       await this.backtrack.load(preset.backtrackId);
       this.backtrack.onLoopBoundary(() => this.handleLoopBoundary());
       await this.backtrack.start(this._bpm);
+      this.loopStartTime = this.ctx?.currentTime ?? 0;
     }
     this.emit();
   }
@@ -157,7 +160,13 @@ export class AudioEngine {
 
   private handleLoopBoundary(): void {
     if (this.preset === null) return;
-    const played = this.segmenter.flush();
+    const playedAbs = this.segmenter.flush();
+    // Normalize timestamps to be relative to the loop that just ended.
+    const played: PlayedNote[] = playedAbs.map((n) => ({
+      midiNote: n.midiNote,
+      onsetTime: n.onsetTime - this.loopStartTime,
+      offsetTime: n.offsetTime - this.loopStartTime,
+    }));
     const result = score(played, this.preset.referenceMelody, this.preset.settings.timingMode, this._bpm);
     const update = updateTempo(this._bpm, this._goalCounter, result, this.preset.settings);
 
@@ -173,6 +182,8 @@ export class AudioEngine {
     this._bpm = update.nextBpm;
 
     if (!this.headless && this.backtrack !== null) {
+      // Advance loopStartTime to the start of the next loop (now).
+      this.loopStartTime = this.ctx?.currentTime ?? 0;
       if (update.done) {
         this.backtrack.stop();
         this._phase = "done";
